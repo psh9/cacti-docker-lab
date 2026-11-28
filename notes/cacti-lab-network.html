@@ -1,0 +1,970 @@
+<title>Cacti Lab Network</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap">
+<style>
+/* Layout: one reading column; an interactive network map up top with a scenario panel beside it, then two short explainer sections. */
+:root {
+  --bg: #f2f4f7;
+  --surface: #ffffff;
+  --fg: #17212c;
+  --muted: #586676;
+  --line: #c8d1db;
+  --zone-a: #e6eef8;
+  --zone-b: #f3ece4;
+  --zone-b-line: #c9a985;
+  --accent: #2c5bc9;
+  --ok: #0d8569;
+  --bad: #c2362c;
+  --warn: #a8650a;
+  --code-bg: #e9edf2;
+  --font-sans: "IBM Plex Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0f151c; --surface: #17202b; --fg: #e3e9ef; --muted: #94a2b1; --line: #2d3b4a;
+    --zone-a: #17283b; --zone-b: #2a2119; --zone-b-line: #8a6a48;
+    --accent: #84a6ff; --ok: #3fc8a5; --bad: #f2675c; --warn: #e5a540; --code-bg: #1c2733;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #0f151c; --surface: #17202b; --fg: #e3e9ef; --muted: #94a2b1; --line: #2d3b4a;
+  --zone-a: #17283b; --zone-b: #2a2119; --zone-b-line: #8a6a48;
+  --accent: #84a6ff; --ok: #3fc8a5; --bad: #f2675c; --warn: #e5a540; --code-bg: #1c2733;
+  color-scheme: dark;
+}
+
+* { box-sizing: border-box; }
+body {
+  background: var(--bg);
+  color: var(--fg);
+  font-family: var(--font-sans);
+  font-size: 16px;
+  line-height: 1.55;
+}
+.wrap {
+  max-width: 1080px;
+  margin: 0 auto;
+  padding-block: 40px 64px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+  display: grid;
+  gap: 56px;
+}
+h1, h2, h3 { text-wrap: balance; line-height: 1.2; margin: 0; }
+h1 { font-size: clamp(1.8rem, 4vw, 2.5rem); font-weight: 700; letter-spacing: -0.01em; }
+h2 { font-size: 1.45rem; font-weight: 600; }
+h3 { font-size: 1.05rem; font-weight: 600; }
+p { margin: 0; max-width: 65ch; }
+code, pre { font-family: var(--font-mono); font-size: 0.88em; }
+code { background: var(--code-bg); padding: 1px 5px; border-radius: 4px; }
+.eyebrow {
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+header { display: grid; gap: 12px; }
+header p { color: var(--muted); font-size: 1.05rem; }
+
+section { display: grid; gap: 20px; }
+
+/* Map + panel */
+.map-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr);
+  gap: 24px;
+  align-items: start;
+}
+@media (max-width: 860px) { .map-grid { grid-template-columns: minmax(0, 1fr); } }
+
+.scenarios { display: flex; flex-wrap: wrap; gap: 8px; }
+.scenarios button {
+  font: 500 0.9rem var(--font-sans);
+  color: var(--fg);
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  padding: 8px 14px;
+  cursor: pointer;
+}
+.scenarios button:hover { border-color: var(--accent); }
+.scenarios button[aria-pressed="true"] {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--bg);
+}
+button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+.diagram {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  overflow-x: auto;
+}
+.diagram svg { display: block; width: 100%; min-width: 560px; height: auto; }
+
+svg .box { fill: none; stroke: var(--line); stroke-width: 1.5; }
+svg .box-label { fill: var(--muted); font: 500 12px var(--font-mono); letter-spacing: 0.04em; }
+svg .zone-a { fill: var(--zone-a); stroke: var(--accent); stroke-width: 1.2; stroke-dasharray: 5 4; }
+svg .zone-b { fill: var(--zone-b); stroke: var(--zone-b-line); stroke-width: 2; }
+svg .zone-label { fill: var(--fg); font: 600 12px var(--font-mono); }
+svg .zone-sub { fill: var(--muted); font: 400 11px var(--font-mono); }
+svg .node rect { fill: var(--surface); stroke: var(--fg); stroke-width: 1.5; }
+svg .node .n-title { fill: var(--fg); font: 600 13px var(--font-mono); }
+svg .node .n-sub { fill: var(--muted); font: 400 11px var(--font-mono); }
+svg .node.dim { opacity: 0.25; }
+svg .net { fill: var(--surface); stroke: var(--muted); stroke-width: 1.5; stroke-dasharray: 3 3; }
+svg .badge rect { fill: var(--accent); }
+svg .badge text { fill: var(--bg); font: 600 10.5px var(--font-mono); }
+svg .badge.off rect { fill: var(--muted); }
+
+svg .path { fill: none; stroke-width: 3; stroke-linecap: round; opacity: 0; transition: opacity .25s; }
+svg .path.on { opacity: 1; stroke-dasharray: 8 7; animation: flow 1.1s linear infinite; }
+svg .path.ok { stroke: var(--ok); }
+svg .path.bad { stroke: var(--bad); }
+svg .path.leak { stroke: var(--warn); }
+svg .stop { opacity: 0; transition: opacity .25s; }
+svg .stop.on { opacity: 1; }
+svg .stop line { stroke: var(--bad); stroke-width: 4; stroke-linecap: round; }
+svg .stop circle { fill: var(--surface); stroke: var(--bad); stroke-width: 2; }
+svg .tag { opacity: 0; transition: opacity .25s; }
+svg .tag.on { opacity: 1; }
+svg .tag text { font: 600 11px var(--font-mono); }
+svg .tag.t-bad text { fill: var(--bad); }
+svg .tag.t-leak text { fill: var(--warn); }
+svg .tag.t-ok text { fill: var(--ok); }
+@keyframes flow { to { stroke-dashoffset: -30; } }
+@media (prefers-reduced-motion: reduce) { svg .path.on { animation: none; } }
+
+.panel {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 20px;
+  display: grid;
+  gap: 14px;
+  min-width: 0;
+}
+.pill {
+  justify-self: start;
+  font: 600 0.75rem var(--font-mono);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  padding: 4px 10px;
+  border-radius: 999px;
+  border: 1.5px solid currentColor;
+}
+.pill.ok { color: var(--ok); }
+.pill.bad { color: var(--bad); }
+.pill.leak { color: var(--warn); }
+.panel ol { margin: 0; padding-left: 1.2em; display: grid; gap: 8px; }
+.panel .why { color: var(--muted); font-size: 0.95rem; border-top: 1px solid var(--line); padding-top: 12px; }
+
+/* Two words */
+.compare {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+@media (max-width: 700px) { .compare { grid-template-columns: minmax(0, 1fr); } }
+.card {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 20px;
+  display: grid;
+  gap: 10px;
+  align-content: start;
+  min-width: 0;
+}
+.card .who { font: 500 0.8rem var(--font-mono); color: var(--muted); }
+.card .q { font-weight: 600; }
+pre {
+  margin: 0;
+  background: var(--code-bg);
+  border-radius: 8px;
+  padding: 12px 14px;
+  overflow-x: auto;
+  line-height: 1.5;
+}
+pre .c { color: var(--muted); }
+
+.table-wrap { overflow-x: auto; }
+table { border-collapse: collapse; width: 100%; min-width: 520px; font-size: 0.95rem; }
+th, td { text-align: left; padding: 10px 12px; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { font: 600 0.75rem var(--font-mono); letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); }
+
+/* Commands */
+.cmds { display: grid; gap: 10px; }
+.cmd {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 12px;
+  align-items: center;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 12px 14px;
+}
+.cmd .body { display: grid; gap: 4px; min-width: 0; }
+.cmd code { background: none; padding: 0; overflow-x: auto; white-space: nowrap; display: block; }
+.cmd .expect { color: var(--muted); font-size: 0.88rem; }
+/* TOC */
+.toc { display: flex; flex-wrap: wrap; gap: 6px 18px; font-size: 0.92rem; }
+.toc a { color: var(--accent); text-decoration: none; border-bottom: 1px solid transparent; }
+.toc a:hover { border-bottom-color: var(--accent); }
+
+.lede { color: var(--muted); }
+.mono-label { font: 600 0.75rem var(--font-mono); letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); }
+
+/* Code blocks with copy */
+.code { position: relative; min-width: 0; }
+.code pre { padding-right: 76px; }
+.code .copy {
+  position: absolute; top: 8px; right: 8px;
+  font: 500 0.75rem var(--font-sans);
+  color: var(--fg); background: var(--surface);
+  border: 1px solid var(--line); border-radius: 6px;
+  padding: 4px 8px; cursor: pointer;
+}
+
+/* Setup steps */
+.steps { list-style: none; margin: 0; padding: 0; display: grid; gap: 14px; counter-reset: step; }
+.step {
+  counter-increment: step;
+  display: grid;
+  grid-template-columns: 2.4rem minmax(0, 1fr);
+  gap: 4px 14px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 18px;
+}
+.step::before {
+  content: counter(step);
+  grid-row: 1 / span 20;
+  font: 600 1rem var(--font-mono);
+  color: var(--accent);
+  width: 2.2rem; height: 2.2rem;
+  border: 1.5px solid var(--accent);
+  border-radius: 50%;
+  display: grid; place-items: center;
+}
+.step > * { grid-column: 2; min-width: 0; }
+.step .body { display: grid; gap: 10px; }
+.step .why { color: var(--muted); font-size: 0.95rem; }
+details.file { border: 1px solid var(--line); border-radius: 8px; background: var(--bg); }
+details.file summary { cursor: pointer; padding: 10px 14px; font: 500 0.88rem var(--font-mono); }
+details.file .code { padding: 0 10px 10px; }
+details.file .code .copy { top: 8px; right: 18px; }
+
+/* Gotchas */
+.gotchas { display: grid; gap: 12px; }
+.gotcha {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 16px 18px;
+  display: grid;
+  gap: 8px;
+}
+.gotcha .sym { font-weight: 600; }
+.gotcha .sym::before { content: "Symptom: "; color: var(--warn); font: 600 0.78rem var(--font-mono); text-transform: uppercase; letter-spacing: 0.05em; }
+
+/* Concepts */
+.concepts {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0 28px;
+  margin: 0;
+}
+@media (max-width: 760px) { .concepts { grid-template-columns: minmax(0, 1fr); } }
+.concept { padding: 16px 0; border-top: 1px solid var(--line); display: grid; gap: 6px; min-width: 0; }
+.concept dt { font-weight: 600; }
+.concept dd { margin: 0; color: var(--fg); }
+.concept .sec { color: var(--muted); font-size: 0.92rem; }
+.concept .sec::before { content: "Attacker view: "; font: 600 0.75rem var(--font-mono); color: var(--bad); text-transform: uppercase; letter-spacing: 0.05em; }
+
+/* Teardown */
+.tiers { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
+@media (max-width: 900px) { .tiers { grid-template-columns: minmax(0, 1fr); } }
+.tier .danger { color: var(--bad); font-weight: 600; }
+
+.cmd button {
+  font: 500 0.8rem var(--font-sans);
+  color: var(--fg);
+  background: var(--bg);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  padding: 6px 10px;
+  cursor: pointer;
+}
+</style>
+
+<div class="wrap">
+  <header>
+    <span class="eyebrow">Cacti 1.2.31 lab / networking</span>
+    <h1>How the lab network keeps Cacti in a box</h1>
+    <p>Three containers, two networks, one port on localhost. This page covers how the boundary works, how to build the lab from scratch, the concepts behind each step, and how to reset or tear it all down.</p>
+    <nav class="toc" aria-label="Contents">
+      <a href="#map-h">Traffic map</a>
+      <a href="#words-h">internal vs external</a>
+      <a href="#setup-h">Setup guide</a>
+      <a href="#gotcha-h">Gotchas</a>
+      <a href="#concepts-h">Concepts</a>
+      <a href="#check-h">Check the wall</a>
+      <a href="#teardown-h">Reset and teardown</a>
+    </nav>
+  </header>
+
+  <section aria-labelledby="map-h">
+    <h2 id="map-h">Trace the traffic</h2>
+    <div class="scenarios" role="group" aria-label="Scenarios">
+      <button type="button" id="sc-browse" data-s="browse" aria-pressed="true">You open Cacti</button>
+      <button type="button" id="sc-egress" data-s="egress" aria-pressed="false">A payload calls out</button>
+      <button type="button" id="sc-nogw" data-s="nogw" aria-pressed="false">No gateway</button>
+      <button type="button" id="sc-leak" data-s="leak" aria-pressed="false">Cacti on a normal network</button>
+    </div>
+
+    <div class="map-grid">
+      <div class="diagram">
+        <svg viewBox="0 0 780 440" role="img" aria-label="Network map: your Mac's browser reaches a gateway container on localhost port 8096; the gateway sits on the front network and the internal cacti-lab network; the Cacti web and database containers sit only on cacti-lab; the internet is reachable only from the front network.">
+          <!-- Mac -->
+          <rect class="box" x="10" y="10" width="610" height="420" rx="12"/>
+          <text class="box-label" x="26" y="30">YOUR MAC</text>
+
+          <!-- Docker VM -->
+          <rect class="box" x="30" y="112" width="570" height="304" rx="10"/>
+          <text class="box-label" x="46" y="131">DOCKER DESKTOP VM</text>
+
+          <!-- front zone -->
+          <rect class="zone-a" x="50" y="142" width="530" height="86" rx="8"/>
+          <text class="zone-label" x="64" y="162">front</text>
+          <text class="zone-sub" x="64" y="177">normal bridge, has NAT</text>
+
+          <!-- cacti-lab zone -->
+          <rect class="zone-b" x="50" y="254" width="530" height="146" rx="8"/>
+          <text class="zone-label" x="64" y="274">cacti-lab</text>
+          <text class="zone-sub" x="64" y="289">--internal, no route out</text>
+
+          <!-- Internet -->
+          <rect class="net" x="645" y="160" width="120" height="50" rx="25"/>
+          <text class="zone-label" x="705" y="190" text-anchor="middle">Internet</text>
+
+          <!-- paths (under nodes) -->
+          <path id="p-browser-gw" class="path ok" d="M115 86 C115 150, 315 140, 315 200"/>
+          <path id="p-gw-web" class="path ok" d="M315 250 C315 292, 170 284, 170 320"/>
+          <path id="p-web-db" class="path ok" d="M250 345 L380 345"/>
+          <path id="p-web-out" class="path bad" d="M215 320 L215 262"/>
+          <path id="p-browser-fail" class="path bad" d="M115 86 L115 110"/>
+          <path id="p-leak" class="path leak" d="M130 320 L130 196 L645 196"/>
+
+          <!-- browser -->
+          <g class="node" id="n-browser">
+            <rect x="40" y="40" width="150" height="46" rx="6"/>
+            <text class="n-title" x="115" y="60" text-anchor="middle">Browser</text>
+            <text class="n-sub" x="115" y="76" text-anchor="middle">127.0.0.1:8096</text>
+          </g>
+
+          <!-- gateway -->
+          <g class="node" id="n-gw">
+            <rect x="240" y="200" width="150" height="50" rx="6"/>
+            <text class="n-title" x="315" y="221" text-anchor="middle">cacti-lab-gw</text>
+            <text class="n-sub" x="315" y="238" text-anchor="middle">socat, relays :80</text>
+          </g>
+          <g class="badge" id="b-gw">
+            <rect x="400" y="208" width="132" height="20" rx="10"/>
+            <text x="466" y="222" text-anchor="middle">publishes :8096</text>
+          </g>
+
+          <!-- web -->
+          <g class="node" id="n-web">
+            <rect x="90" y="320" width="160" height="50" rx="6"/>
+            <text class="n-title" x="170" y="341" text-anchor="middle">cacti-lab-web</text>
+            <text class="n-sub" x="170" y="358" text-anchor="middle">Apache + PHP</text>
+          </g>
+          <g class="badge off" id="b-web">
+            <rect x="90" y="378" width="160" height="18" rx="9"/>
+            <text x="170" y="391" text-anchor="middle">:8096 not published</text>
+          </g>
+
+          <!-- db -->
+          <g class="node" id="n-db">
+            <rect x="380" y="320" width="160" height="50" rx="6"/>
+            <text class="n-title" x="460" y="341" text-anchor="middle">cacti-lab-db</text>
+            <text class="n-sub" x="460" y="358" text-anchor="middle">MariaDB :3306</text>
+          </g>
+
+          <!-- stop markers -->
+          <g class="stop" id="x-web-out">
+            <circle cx="215" cy="254" r="11"/>
+            <line x1="209" y1="248" x2="221" y2="260"/><line x1="221" y1="248" x2="209" y2="260"/>
+          </g>
+          <g class="stop" id="x-browser">
+            <circle cx="115" cy="112" r="11"/>
+            <line x1="109" y1="106" x2="121" y2="118"/><line x1="121" y1="106" x2="109" y2="118"/>
+          </g>
+
+          <!-- tags -->
+          <g class="tag t-bad" id="t-egress"><text x="232" y="246">no route out</text></g>
+          <g class="tag t-bad" id="t-nogw"><text x="134" y="104">nothing on :8096</text></g>
+          <g class="tag t-leak" id="t-leak"><text x="440" y="190">reverse shell gets out</text></g>
+          <g class="tag t-ok" id="t-browse"><text x="262" y="340">DB queries</text></g>
+        </svg>
+      </div>
+
+      <aside class="panel" aria-live="polite">
+        <span class="pill ok" id="pill">Works</span>
+        <h3 id="p-title">You open Cacti in your browser</h3>
+        <ol id="p-steps"></ol>
+        <p class="why" id="p-why"></p>
+      </aside>
+    </div>
+  </section>
+
+  <section aria-labelledby="words-h">
+    <h2 id="words-h">Two words that sound alike</h2>
+    <p><code>--internal</code> and <code>external: true</code> come from different tools and answer different questions. Neither one is the opposite of the other.</p>
+    <div class="compare">
+      <div class="card">
+        <span class="who">Docker network setting</span>
+        <h3><code>--internal</code></h3>
+        <p class="q">Can this network reach the internet?</p>
+        <p>No. Docker leaves out the NAT route, so containers can only talk to each other. This is the part that builds the wall.</p>
+        <pre>docker network create --internal cacti-lab</pre>
+      </div>
+      <div class="card">
+        <span class="who">Compose bookkeeping</span>
+        <h3><code>external: true</code></h3>
+        <p class="q">Who created this network?</p>
+        <p>Someone outside this file did. Compose should look it up by name and plug containers in, without creating or deleting it.</p>
+<pre>networks:
+  cacti-lab:
+    external: true</pre>
+      </div>
+    </div>
+
+    <h3>The alternative: let Compose own the network</h3>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr><th></th><th>external: true (what we use)</th><th>internal: true, made by Compose</th></tr>
+        </thead>
+        <tbody>
+          <tr><td>Who creates it</td><td>You, by hand, once</td><td>Compose, on <code>up</code></td></tr>
+          <tr><td>Name</td><td><code>cacti-lab</code></td><td><code>cacti-1231_cacti-lab</code> (folder prefix)</td></tr>
+          <tr><td>Deleted on <code>down</code></td><td>No</td><td>Yes</td></tr>
+          <tr><td>Where the no-internet rule lives</td><td>On the network itself, from the create command</td><td>In the compose file</td></tr>
+          <tr><td>Extra attacker container joins with</td><td><code>--network cacti-lab</code></td><td>the prefixed name</td></tr>
+          <tr><td>Catch</td><td>Compose will not warn you if the network was made without <code>--internal</code></td><td>Your hand-made network sits unused</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section aria-labelledby="setup-h">
+    <h2 id="setup-h">Setup guide</h2>
+    <p class="lede">The full build in order, as it actually worked. Run commands from <code>~/froot_wsl/churchofmalware_learning_expolits/cacti-1.2.31</code> unless a step says otherwise. Steps 1 to 5 need internet; after that the lab runs sealed.</p>
+    <ol class="steps">
+      <li class="step">
+        <h3>Create the sealed network</h3>
+        <div class="body">
+          <div class="code"><pre>docker network create --internal cacti-lab
+docker network inspect cacti-lab --format '{{.Internal}}'   # true</pre><button type="button" class="copy" id="c-s1">Copy</button></div>
+          <p class="why">The output is the network's 64-character ID. <code>--internal</code> removes the route to the internet, so containers on it can only reach each other.</p>
+        </div>
+      </li>
+      <li class="step">
+        <h3>Get the Cacti 1.2.31 source</h3>
+        <div class="body">
+          <div class="code"><pre>cd ~/froot_wsl/churchofmalware_learning_expolits/cacti-1.2.31
+git clone --branch release/1.2.31 --depth 1 https://github.com/Cacti/cacti.git cacti
+git -C cacti rev-parse HEAD   # 1e8eaca2...</pre><button type="button" class="copy" id="c-s2">Copy</button></div>
+          <p class="why"><code>--depth 1</code> skips the history. Having the source locally lets you read the exact code you will attack.</p>
+        </div>
+      </li>
+      <li class="step">
+        <h3>Write the Dockerfile next to the <code>cacti/</code> folder</h3>
+        <div class="body">
+          <details class="file">
+            <summary>Dockerfile</summary>
+            <div class="code"><pre>FROM debian:12
+
+ENV DEBIAN_FRONTEND=noninteractive
+
+RUN apt-get update &amp;&amp; apt-get install -y \
+    apache2 php php-cli php-mysql php-gd php-curl php-xml \
+    php-mbstring php-intl php-ldap php-snmp php-zip php-bcmath \
+    php-gmp rrdtool snmp cron git unzip curl procps \
+    &amp;&amp; rm -rf /var/lib/apt/lists/*
+
+WORKDIR /var/www/html
+RUN rm -f /var/www/html/index.html
+COPY cacti/ /var/www/html/
+
+RUN chown -R www-data:www-data /var/www/html
+RUN a2enmod rewrite
+RUN for f in /etc/php/8.2/apache2/php.ini /etc/php/8.2/cli/php.ini; do \
+      sed -i -e 's/^memory_limit.*/memory_limit = 512M/' \
+             -e 's/^max_execution_time.*/max_execution_time = 60/' \
+             -e 's/^;\?date.timezone.*/date.timezone = UTC/' "$f"; \
+    done
+EXPOSE 80
+CMD ["apachectl", "-D", "FOREGROUND"]</pre><button type="button" class="copy" id="c-s3">Copy</button></div>
+          </details>
+          <p class="why">Removes Debian's placeholder page, gives Apache's user ownership of the web root, enables mod_rewrite, and sets the PHP limits Cacti's installer checks, in both php.ini files.</p>
+        </div>
+      </li>
+      <li class="step">
+        <h3>Write docker-compose.yml</h3>
+        <div class="body">
+          <details class="file">
+            <summary>docker-compose.yml</summary>
+            <div class="code"><pre>services:
+  db:
+    image: mariadb:10.11
+    container_name: cacti-lab-db
+    restart: "no"
+    environment:
+      MARIADB_ROOT_PASSWORD: lab-root-password
+      MARIADB_DATABASE: cacti
+      MARIADB_USER: cacti
+      MARIADB_PASSWORD: cacti-password
+    command:
+      - --character-set-server=utf8mb4
+      - --collation-server=utf8mb4_unicode_ci
+      - --max_heap_table_size=128M
+      - --tmp_table_size=128M
+    volumes:
+      - ./mysql:/var/lib/mysql
+    networks: [cacti-lab]
+    security_opt: [no-new-privileges:true]
+    mem_limit: 1g
+    healthcheck:
+      test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
+      interval: 5s
+      retries: 20
+
+  cacti:
+    build: .
+    container_name: cacti-lab-web
+    restart: "no"
+    depends_on:
+      db:
+        condition: service_healthy
+    networks: [cacti-lab]
+    security_opt: [no-new-privileges:true]
+    mem_limit: 1g
+    pids_limit: 256
+
+  gateway:
+    image: alpine/socat:1.8.0.0
+    container_name: cacti-lab-gw
+    restart: "no"
+    command: TCP-LISTEN:80,fork,reuseaddr TCP:cacti:80
+    ports:
+      - "127.0.0.1:8096:80"
+    networks: [cacti-lab, front]
+    depends_on: [cacti]
+
+networks:
+  cacti-lab:
+    external: true
+  front: {}</pre><button type="button" class="copy" id="c-s4">Copy</button></div>
+          </details>
+          <p class="why">DB and web live only on <code>cacti-lab</code>. Only the gateway touches the <code>front</code> network and publishes a port, and only on 127.0.0.1.</p>
+        </div>
+      </li>
+      <li class="step">
+        <h3>Build and pull while you still have internet</h3>
+        <div class="body">
+          <div class="code"><pre>docker compose build
+docker compose pull db gateway</pre><button type="button" class="copy" id="c-s5">Copy</button></div>
+          <p class="why">The build runs on Docker's build network, so <code>apt-get</code> works. Once containers are on <code>cacti-lab</code> they cannot download anything.</p>
+        </div>
+      </li>
+      <li class="step">
+        <h3>Start the database and fix collation and timezone access</h3>
+        <div class="body">
+          <div class="code"><pre>docker compose up -d db
+docker exec cacti-lab-db mariadb -uroot -plab-root-password -e "
+ALTER DATABASE cacti CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+GRANT SELECT ON mysql.time_zone_name TO 'cacti'@'%';
+FLUSH PRIVILEGES;"</pre><button type="button" class="copy" id="c-s6">Copy</button></div>
+          <p class="why"><code>'cacti'@'%'</code> means the cacti user from any host, needed because the web container connects from 172.18.0.3, not localhost.</p>
+        </div>
+      </li>
+      <li class="step">
+        <h3>Load the schema</h3>
+        <div class="body">
+          <div class="code"><pre>docker exec -i cacti-lab-db mariadb -ucacti -pcacti-password cacti &lt; cacti/cacti.sql
+docker exec cacti-lab-db mariadb -ucacti -pcacti-password -e \
+  "SELECT COUNT(*) FROM information_schema.tables WHERE table_schema='cacti'"   # over 100</pre><button type="button" class="copy" id="c-s7">Copy</button></div>
+          <p class="why">The image creates an empty <code>cacti</code> database. <code>cacti.sql</code> fills it with tables, the admin user and templates. <code>-i</code> lets the file on your Mac flow into the container.</p>
+        </div>
+      </li>
+      <li class="step">
+        <h3>Create config.php</h3>
+        <div class="body">
+          <div class="code"><pre>cp cacti/include/config.php.dist cacti/include/config.php
+sed -i '' \
+  -e "s/^\$database_hostname = .*/\$database_hostname = 'db';/" \
+  -e "s/^\$database_username = .*/\$database_username = 'cacti';/" \
+  -e "s/^\$database_password = .*/\$database_password = 'cacti-password';/" \
+  -e "s|^\$url_path = .*|\$url_path = '/';|" \
+  cacti/include/config.php</pre><button type="button" class="copy" id="c-s8">Copy</button></div>
+          <p class="why"><code>db</code> is the compose service name, resolved by Docker DNS. <code>url_path</code> is <code>/</code> because Cacti sits in the web root, not <code>/cacti/</code>.</p>
+        </div>
+      </li>
+      <li class="step">
+        <h3>Build the final image and start web and gateway</h3>
+        <div class="body">
+          <div class="code"><pre>docker compose build cacti
+docker compose up -d cacti gateway
+curl -I http://127.0.0.1:8096/</pre><button type="button" class="copy" id="c-s9">Copy</button></div>
+          <p class="why">Rebuild because <code>COPY</code> bakes files in at build time; your new config.php only gets in through a build. Cached layers make it quick.</p>
+        </div>
+      </li>
+      <li class="step">
+        <h3>Run the web installer</h3>
+        <div class="body">
+          <p>Open <code>http://127.0.0.1:8096/</code>, log in as <code>admin</code> / <code>admin</code>, set a new password and write it down.</p>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>Screen</th><th>Choice</th></tr></thead>
+              <tbody>
+                <tr><td>License</td><td>Accept</td></tr>
+                <tr><td>Pre-installation checks</td><td>Fix red, ignore yellow tuning tips</td></tr>
+                <tr><td>Installation type</td><td>New Primary Server</td></tr>
+                <tr><td>Directory permissions</td><td>All green</td></tr>
+                <tr><td>Binary locations</td><td>Defaults, all in /usr/bin</td></tr>
+                <tr><td>Input validation whitelist</td><td>Tick and continue</td></tr>
+                <tr><td>Default profile</td><td>5 minutes, defaults</td></tr>
+                <tr><td>Automation network</td><td>Scan Mode off, or 172.18.0.0/24. Never the default 192.168.1.0/24</td></tr>
+                <tr><td>Templates</td><td>Local_Linux_Machine</td></tr>
+                <tr><td>Confirm</td><td>Install, wait for it to finish</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </li>
+      <li class="step">
+        <h3>Snapshot the clean state</h3>
+        <div class="body">
+          <div class="code"><pre>docker compose stop
+cp -a mysql mysql.clean
+docker compose start</pre><button type="button" class="copy" id="c-s11">Copy</button></div>
+          <p class="why">A copy of the freshly installed database, so you can roll back after breaking things. See Reset below.</p>
+        </div>
+      </li>
+    </ol>
+  </section>
+
+  <section aria-labelledby="gotcha-h">
+    <h2 id="gotcha-h">Gotchas we hit</h2>
+    <div class="gotchas">
+      <div class="gotcha">
+        <p class="sym">Build fails on <code>COPY cacti/</code></p>
+        <p>The Dockerfile was written inside the cloned <code>cacti/</code> folder. <code>COPY</code> paths are relative to the Dockerfile's folder, so it looked for <code>cacti/cacti</code>. Keep the Dockerfile one level up, next to <code>cacti/</code>.</p>
+      </div>
+      <div class="gotcha">
+        <p class="sym">Browser shows the Apache2 Debian Default Page</p>
+        <p>The apache2 package leaves <code>/var/www/html/index.html</code>, and Apache's <code>DirectoryIndex</code> prefers <code>index.html</code> over <code>index.php</code>. Fixed with <code>RUN rm -f /var/www/html/index.html</code> before <code>COPY</code>.</p>
+      </div>
+      <div class="gotcha">
+        <p class="sym">"Cacti Database Not Initialized"</p>
+        <p>The database existed but had zero tables because the schema import was skipped. Run step 7. No restart needed.</p>
+      </div>
+      <div class="gotcha">
+        <p class="sym">Login fails after the forced password change</p>
+        <p>The change worked; the new password was just not the one being typed. Reset it by writing a fresh bcrypt hash:</p>
+        <div class="code"><pre>H=$(docker exec cacti-lab-web php -r 'echo password_hash("admin", PASSWORD_DEFAULT);')
+docker exec cacti-lab-db mariadb -ucacti -pcacti-password cacti -e \
+  "UPDATE user_auth SET password='$H', must_change_password='on' WHERE username='admin';"</pre><button type="button" class="copy" id="c-g4">Copy</button></div>
+      </div>
+      <div class="gotcha">
+        <p class="sym"><code>zsh: parse error near 'do'</code></p>
+        <p>Dockerfile lines (<code>RUN for ...; do ...</code>) were pasted into the terminal. They belong in the Dockerfile, not the shell.</p>
+      </div>
+    </div>
+  </section>
+
+  <section aria-labelledby="concepts-h">
+    <h2 id="concepts-h">Concepts</h2>
+    <p class="lede">Each idea we met along the way, with how an attacker thinks about it.</p>
+    <dl class="concepts">
+      <div class="concept">
+        <dt>Docker object IDs</dt>
+        <dd>Every network, container, image and volume gets a unique 64-character hex ID. The name or a short unique prefix works anywhere the ID does.</dd>
+      </div>
+      <div class="concept">
+        <dt>bridge, host, none</dt>
+        <dd><b>bridge</b>: a virtual switch with private IPs and NAT out; containers on the default one reach each other only by IP. <b>host</b>: shares the host's network, no isolation. <b>none</b>: loopback only, fully offline.</dd>
+        <dd class="sec">Never run a vulnerable container with host networking. It removes the wall entirely.</dd>
+      </div>
+      <div class="concept">
+        <dt>Subnets and /16</dt>
+        <dd><code>172.18.0.0/16</code> fixes the first 16 of 32 bits, leaving 65,536 addresses. The gateway is .0.1; the DB got .0.2, web .0.3, the socat gateway .0.4.</dd>
+      </div>
+      <div class="concept">
+        <dt>127.0.0.1 vs 0.0.0.0</dt>
+        <dd>A port bound to 127.0.0.1 is reachable only from your machine. Without an IP, Docker binds 0.0.0.0, every interface, and anyone on your Wi-Fi can reach it.</dd>
+      </div>
+      <div class="concept">
+        <dt>chown and www-data</dt>
+        <dd>Apache and PHP run as the low-privilege user <code>www-data</code>. Cacti must write to <code>log/</code>, <code>rra/</code>, <code>cache/</code> and <code>resource/</code>, so the web root is handed to that user.</dd>
+        <dd class="sec">Code execution through Cacti runs as www-data. You can read config.php but not /etc/shadow without privilege escalation.</dd>
+      </div>
+      <div class="concept">
+        <dt>a2enmod and mod_rewrite</dt>
+        <dd>Debian's helper links a module from <code>mods-available/</code> into <code>mods-enabled/</code>. mod_rewrite rewrites and redirects URLs by rule.</dd>
+        <dd class="sec">Rewrite rules often hide private paths. A missing rule can make /include/ or /log/ downloadable.</dd>
+      </div>
+      <div class="concept">
+        <dt>Schema</dt>
+        <dd>Creating a database makes an empty container. The schema, <code>cacti.sql</code>, creates the tables and starter rows inside it.</dd>
+      </div>
+      <div class="concept">
+        <dt>Character set and collation</dt>
+        <dd>Character set is how text becomes bytes; utf8mb4 is full Unicode. Collation is how text is compared and sorted; <code>_ci</code> means case-insensitive.</dd>
+        <dd class="sec">Case-insensitive comparison means ADMIN and admin can collide, which matters in auth bugs.</dd>
+      </div>
+      <div class="concept">
+        <dt>Database grants</dt>
+        <dd><code>'cacti'@'%'</code> is a user plus the hosts it may connect from. The extra <code>SELECT</code> on <code>mysql.time_zone_name</code> grants exactly what Cacti needs and nothing more.</dd>
+      </div>
+      <div class="concept">
+        <dt>config.php</dt>
+        <dd>Holds the database host, user and password in plain text. <code>.dist</code> is the template copy.</dd>
+        <dd class="sec">Reading config.php is usually step one after landing a shell. It hands you the database.</dd>
+      </div>
+      <div class="concept">
+        <dt>Two php.ini files</dt>
+        <dd>Debian keeps separate settings for PHP in Apache (<code>apache2/php.ini</code>) and on the command line (<code>cli/php.ini</code>). Change both.</dd>
+      </div>
+      <div class="concept">
+        <dt>Image layers and rebuilds</dt>
+        <dd><code>COPY</code> bakes files in at build time. Changes on your Mac need a rebuild; Docker reuses cached layers above the change, so slow steps are skipped.</dd>
+      </div>
+      <div class="concept">
+        <dt>bcrypt hashes</dt>
+        <dd><code>$2y$10$...</code> is bcrypt at cost 10, 2^10 rounds, slow on purpose. Hashes cannot be reversed, so a reset writes a new one.</dd>
+        <dd class="sec">Write access to the database means control of every account in the app.</dd>
+      </div>
+      <div class="concept">
+        <dt>Proxies hide the client IP</dt>
+        <dd>Cacti logs logins from 172.18.0.4, the socat gateway, because the proxy opens a fresh connection.</dd>
+        <dd class="sec">Apps behind proxies often trust X-Forwarded-For, which a client can forge. Cacti's $proxy_headers controls this.</dd>
+      </div>
+      <div class="concept">
+        <dt>Binary paths run as commands</dt>
+        <dd>Cacti stores paths to rrdtool, snmpget and php, then runs them with arguments built partly from settings and device data.</dd>
+        <dd class="sec">Input that reaches a command line is the classic command injection spot. Several Cacti CVEs live here.</dd>
+      </div>
+      <div class="concept">
+        <dt>SNMP community strings</dt>
+        <dd>Plain-text passwords for SNMP v1 and v2c. <code>public</code> reads, <code>private</code> writes. Both are factory defaults.</dd>
+        <dd class="sec">Devices still on public and private are a classic network test finding.</dd>
+      </div>
+      <div class="concept">
+        <dt>Template packages</dt>
+        <dd>Device templates ship as <code>.xml.gz</code> packages, installed by the same code as <code>package_import.php</code>.</dd>
+        <dd class="sec">CVE-2024-25641, fixed in 1.2.27: a crafted package could write a PHP file to the web root. Archive import is high-value attack surface.</dd>
+      </div>
+    </dl>
+  </section>
+
+  <section aria-labelledby="check-h">
+    <h2 id="check-h">Check the wall yourself</h2>
+    <p>Run these after <code>docker compose up</code>. If the egress test succeeds, the boundary is leaking.</p>
+    <div class="cmds">
+      <div class="cmd">
+        <div class="body">
+          <code>docker network inspect cacti-lab --format '{{.Internal}}'</code>
+          <span class="expect">Expect: true</span>
+        </div>
+        <button type="button" id="cp-1" data-copy="docker network inspect cacti-lab --format '{{.Internal}}'">Copy</button>
+      </div>
+      <div class="cmd">
+        <div class="body">
+          <code>curl -I http://127.0.0.1:8096</code>
+          <span class="expect">Expect: an HTTP response, through the gateway</span>
+        </div>
+        <button type="button" id="cp-2" data-copy="curl -I http://127.0.0.1:8096">Copy</button>
+      </div>
+      <div class="cmd">
+        <div class="body">
+          <code>docker exec cacti-lab-web curl -m 5 -I https://example.com</code>
+          <span class="expect">Expect: failure (timeout or could not resolve host)</span>
+        </div>
+        <button type="button" id="cp-3" data-copy="docker exec cacti-lab-web curl -m 5 -I https://example.com">Copy</button>
+      </div>
+      <div class="cmd">
+        <div class="body">
+          <code>docker exec cacti-lab-web getent hosts db</code>
+          <span class="expect">Expect: a 172.18.x.x address, the DB inside the lab</span>
+        </div>
+        <button type="button" id="cp-4" data-copy="docker exec cacti-lab-web getent hosts db">Copy</button>
+      </div>
+    </div>
+  </section>
+
+  <section aria-labelledby="teardown-h">
+    <h2 id="teardown-h">Reset and teardown</h2>
+    <p class="lede">Three levels, from lightest to complete. Run from <code>cacti-1.2.31/</code>.</p>
+    <div class="tiers">
+      <div class="card tier">
+        <span class="mono-label">Pause</span>
+        <h3>Stop for the day</h3>
+        <p>Containers stop, nothing is deleted. Start resumes exactly where you left off.</p>
+        <div class="code"><pre>docker compose stop
+docker compose start</pre><button type="button" class="copy" id="c-t1">Copy</button></div>
+      </div>
+      <div class="card tier">
+        <span class="mono-label">Reset</span>
+        <h3>Back to the clean install</h3>
+        <p>Restores the database snapshot and recreates the web container from its image, which wipes any webshell or file an exploit wrote.</p>
+        <div class="code"><pre>docker compose stop
+rm -rf mysql
+cp -a mysql.clean mysql
+docker compose up -d --force-recreate</pre><button type="button" class="copy" id="c-t2">Copy</button></div>
+        <p class="danger">Deletes the current database. Needs mysql.clean from step 11.</p>
+      </div>
+      <div class="card tier">
+        <span class="mono-label">Remove</span>
+        <h3>Tear it all down</h3>
+        <p><code>down</code> removes the containers and the <code>cacti-1231_front</code> network. The external <code>cacti-lab</code> network and images stay until removed.</p>
+        <div class="code"><pre>docker compose down
+docker network rm cacti-lab
+docker rmi cacti-1231-cacti alpine/socat:1.8.0.0 mariadb:10.11
+rm -rf mysql mysql.clean</pre><button type="button" class="copy" id="c-t3">Copy</button></div>
+        <p class="danger">Permanent. The last line deletes all lab data.</p>
+      </div>
+    </div>
+    <h3>Confirm nothing is left</h3>
+    <div class="code"><pre>docker ps -a | grep cacti
+docker network ls | grep -E 'cacti|front'
+docker images | grep -E 'cacti|socat|mariadb'</pre><button type="button" class="copy" id="c-t4">Copy</button></div>
+    <p class="lede">All three should print nothing. The <code>cacti/</code> source folder, Dockerfile and compose file are kept, so you can rebuild from step 1.</p>
+  </section>
+</div>
+
+<script>
+(function () {
+  var S = {
+    browse: {
+      pill: ["ok", "Works"],
+      title: "You open Cacti in your browser",
+      steps: [
+        "Your browser connects to 127.0.0.1:8096. Only your Mac can use that address.",
+        "Docker hands the connection to the gateway, the only container with a published port.",
+        "socat relays it to cacti:80 over the internal cacti-lab network.",
+        "Cacti talks to MariaDB at the hostname db, also inside cacti-lab."
+      ],
+      why: "The gateway is the one door in. It relays port 80 and runs no app code, so there is nothing in it for exploits to hit.",
+      on: ["p-browser-gw", "p-gw-web", "p-web-db", "t-browse"],
+      dim: [], gw: true, webBadge: false
+    },
+    egress: {
+      pill: ["bad", "Blocked"],
+      title: "A payload in Cacti tries to call out",
+      steps: [
+        "You exploit Cacti and your code runs as www-data inside cacti-lab-web.",
+        "It tries to open a reverse shell or download a tool from the internet.",
+        "cacti-lab has no route out, so the connection fails at the network edge.",
+        "Cacti is not on the front network, and socat relays only inbound port 80, so that path is closed too."
+      ],
+      why: "This is the point of --internal. Whatever you run in the lab stays in the lab. To catch a reverse shell, run your listener in an attacker container on cacti-lab.",
+      on: ["p-web-out", "x-web-out", "t-egress"],
+      dim: ["n-browser"], gw: true, webBadge: false
+    },
+    nogw: {
+      pill: ["bad", "Unreachable"],
+      title: "Without the gateway, the browser cannot get in",
+      steps: [
+        "The cacti container has ports: 127.0.0.1:8096:80 in compose.",
+        "Publishing a port uses the same NAT path out of the VM that internet access uses.",
+        "cacti-lab is internal, so that path does not exist and the port is never really published.",
+        "Your browser finds nothing listening on 8096."
+      ],
+      why: "That is why the gateway exists. If you only attack from a container inside cacti-lab and do not need a browser, you can drop it and get the tightest setup.",
+      on: ["p-browser-fail", "x-browser", "t-nogw", "p-web-db"],
+      dim: [], gw: false, webBadge: true
+    },
+    leak: {
+      pill: ["leak", "Leaks"],
+      title: "The easy fix that breaks the wall",
+      steps: [
+        "To get the port working, you attach cacti to a normal network as well.",
+        "The browser can now reach it directly.",
+        "But Cacti now has a NAT route to the internet too.",
+        "A reverse shell or downloader from your exploit gets straight out."
+      ],
+      why: "Only the gateway should touch both networks. Cacti and the DB stay on cacti-lab alone.",
+      on: ["p-leak", "t-leak", "p-web-db"],
+      dim: [], gw: false, webBadge: false
+    }
+  };
+  var all = ["p-browser-gw","p-gw-web","p-web-db","p-web-out","p-browser-fail","p-leak",
+             "x-web-out","x-browser","t-egress","t-nogw","t-leak","t-browse"];
+  function $(id) { return document.getElementById(id); }
+
+  function show(key) {
+    var s = S[key];
+    all.forEach(function (id) { $(id).classList.toggle("on", s.on.indexOf(id) !== -1); });
+    ["n-browser","n-gw","n-web","n-db"].forEach(function (id) {
+      $(id).classList.toggle("dim", s.dim.indexOf(id) !== -1);
+    });
+    $("n-gw").style.opacity = s.gw ? "" : "0.18";
+    $("b-gw").style.opacity = s.gw ? "" : "0";
+    $("b-web").style.opacity = s.webBadge ? "1" : "0";
+    var pill = $("pill");
+    pill.className = "pill " + s.pill[0];
+    pill.textContent = s.pill[1];
+    $("p-title").textContent = s.title;
+    var ol = $("p-steps");
+    ol.innerHTML = "";
+    s.steps.forEach(function (t) { var li = document.createElement("li"); li.textContent = t; ol.appendChild(li); });
+    $("p-why").textContent = s.why;
+    document.querySelectorAll(".scenarios button").forEach(function (b) {
+      b.setAttribute("aria-pressed", b.dataset.s === key ? "true" : "false");
+    });
+  }
+  document.querySelectorAll(".scenarios button").forEach(function (b) {
+    b.addEventListener("click", function () { show(b.dataset.s); });
+  });
+  show("browse");
+
+  document.querySelectorAll("[data-copy]").forEach(function (b) {
+    b.addEventListener("click", function () {
+      var text = b.dataset.copy;
+      var done = function () { b.textContent = "Copied"; setTimeout(function () { b.textContent = "Copy"; }, 1500); };
+      try {
+        navigator.clipboard.writeText(text).then(done, function () { selectCode(b); });
+      } catch (e) { selectCode(b); }
+    });
+  });
+  document.querySelectorAll(".code .copy").forEach(function (b) {
+    b.addEventListener("click", function () {
+      var pre = b.parentNode.querySelector("pre");
+      var done = function () { b.textContent = "Copied"; setTimeout(function () { b.textContent = "Copy"; }, 1500); };
+      var fallback = function () {
+        var r = document.createRange(); r.selectNodeContents(pre);
+        var sel = window.getSelection(); sel.removeAllRanges(); sel.addRange(r);
+        b.textContent = "Press Cmd+C";
+      };
+      try { navigator.clipboard.writeText(pre.textContent).then(done, fallback); } catch (e) { fallback(); }
+    });
+  });
+  function selectCode(b) {
+    var code = b.parentNode.querySelector("code");
+    var r = document.createRange(); r.selectNodeContents(code);
+    var sel = window.getSelection(); sel.removeAllRanges(); sel.addRange(r);
+    b.textContent = "Press Cmd+C";
+  }
+})();
+</script>

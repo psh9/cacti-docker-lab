@@ -1,0 +1,14 @@
+# Cacti source: cloned separately (see README step 2)
+cacti-1.2.31/cacti/
+
+# Database files and snapshots
+cacti-1.2.31/mysql/
+cacti-1.2.31/mysql.clean/
+mysql/
+
+# Terminal session logs and lab output
+*.log
+lab-output/*
+!lab-output/.gitkeep
+
+.DS_Store

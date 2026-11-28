@@ -1,0 +1,51 @@
+services:
+  db:
+    image: mariadb:10.11
+    container_name: cacti-lab-db
+    restart: "no"
+    environment:
+      MARIADB_ROOT_PASSWORD: lab-root-password
+      MARIADB_DATABASE: cacti
+      MARIADB_USER: cacti
+      MARIADB_PASSWORD: cacti-password
+    command:
+      - --character-set-server=utf8mb4
+      - --collation-server=utf8mb4_unicode_ci
+      - --max_heap_table_size=128M
+      - --tmp_table_size=128M
+    volumes:
+      - ./mysql:/var/lib/mysql
+    networks: [cacti-lab]
+    security_opt: [no-new-privileges:true]
+    mem_limit: 1g
+    healthcheck:
+      test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
+      interval: 5s
+      retries: 20
+
+  cacti:
+    build: .
+    container_name: cacti-lab-web
+    restart: "no"
+    depends_on:
+      db:
+        condition: service_healthy
+    networks: [cacti-lab]          # internal only, no ports here
+    security_opt: [no-new-privileges:true]
+    mem_limit: 1g
+    pids_limit: 256
+
+  gateway:
+    image: alpine/socat:1.8.0.0
+    container_name: cacti-lab-gw
+    restart: "no"
+    command: TCP-LISTEN:80,fork,reuseaddr TCP:cacti:80
+    ports:
+      - "127.0.0.1:8096:80"
+    networks: [cacti-lab, front]
+    depends_on: [cacti]
+
+networks:
+  cacti-lab:
+    external: true
+  front: {}                        # normal bridge, used only by the forwarder
