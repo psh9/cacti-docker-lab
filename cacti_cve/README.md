@@ -4,6 +4,10 @@ A local, sealed lab for studying Cacti 1.2.31 vulnerabilities. Cacti and its
 database run on an internal Docker network with no route to the internet.
 The only way in is one port on `127.0.0.1`.
 
+Notion (task log + chain analysis writeup): https://app.notion.com/p/Cacti-Docker-lab-build-guest-to-RCE-SQLi-popen-chain-analysis-4260510452bf81f39c74f740e2adcbb9
+
+External write-up this lab traces ("Four Requests to Root", ekomsSavior / Sad-Girls-0day-Club): https://github.com/ekomsSavior/Sad-Girls-0day-Club
+
 ```
  Mac browser
      |
